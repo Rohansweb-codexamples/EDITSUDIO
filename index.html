@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sketchpad Studio Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20,400,0,0&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --bg-app: #121214;
+            --bg-sidebar: #1e1e21;
+            --accent: #4c6ef5;
+            --border: #2d2d30;
+            --text-dim: #909296;
+        }
+
+        body {
+            font-family: 'Google Sans', sans-serif;
+            background-color: var(--bg-app);
+            color: #e1e1e6;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        .app-grid {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            height: 100vh;
+        }
+
+        @media (max-width: 1024px) {
+            .app-grid {
+                grid-template-columns: 1fr;
+                grid-template-rows: 1fr auto;
+            }
+            .sidebar {
+                border-right: none !important;
+                border-top: 1px solid var(--border);
+                max-height: 40vh;
+            }
+            .workspace {
+                height: 60vh;
+            }
+        }
+
+        .sidebar {
+            background-color: var(--bg-sidebar);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .section-title {
+            color: var(--text-dim);
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            padding: 16px 20px 8px;
+        }
+
+        .tool-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            padding: 0 16px 16px;
+        }
+
+        @media (max-width: 640px) {
+            .tool-grid {
+                grid-template-columns: repeat(5, 1fr);
+            }
+        }
+
+        .btn-tool {
+            aspect-ratio: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: #2a2a2e;
+            border-radius: 12px;
+            border: 1px solid transparent;
+            transition: all 0.2s;
+            cursor: pointer;
+            color: #a9a9b3;
+            min-height: 54px;
+        }
+
+        .btn-tool:active { transform: scale(0.95); }
+        .btn-tool.active {
+            background: rgba(76, 110, 245, 0.15);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .btn-tool span { font-size: 20px; }
+        .btn-tool label { font-size: 8px; margin-top: 4px; font-weight: 600; text-transform: uppercase; }
+
+        .workspace {
+            position: relative;
+            background-color: #0f0f11;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 20px;
+        }
+
+        .canvas-shadow {
+            box-shadow: 0 30px 60px rgba(0,0,0,0.6);
+            background-color: white;
+            position: relative;
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        canvas { 
+            cursor: crosshair; 
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .top-bar {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            display: flex;
+            gap: 8px;
+            z-index: 100;
+        }
+
+        .btn-action {
+            padding: 8px 16px;
+            background: #2a2a2e;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s;
+            color: white;
+        }
+
+        .btn-action.primary { background: var(--accent); border-color: var(--accent); }
+
+        .history-swatch {
+            width: 100%;
+            aspect-ratio: 1;
+            border-radius: 8px;
+            cursor: pointer;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .input-dark {
+            background: #2a2a2e;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 12px;
+            color: white;
+            font-size: 13px;
+            width: 100%;
+        }
+
+        .control-group { padding: 0 20px 20px; }
+
+        /* Custom range slider styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            background: #2d2d30;
+            border-radius: 3px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: var(--accent);
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(76, 110, 245, 0.4);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-grid">
+        <!-- Sidebar / Bottom Controls -->
+        <aside class="sidebar">
+            <div class="p-6 border-b border-[#2d2d30] flex items-center justify-between hidden lg:flex">
+                <div class="flex items-center gap-3">
+                    <span class="material-symbols-rounded text-indigo-500">draw_abstract</span>
+                    <h1 class="font-bold text-lg tracking-tight">SKETCH <span class="text-indigo-500 text-sm">PRO</span></h1>
+                </div>
+            </div>
+
+            <div class="section-title">Tools</div>
+            <div class="tool-grid">
+                <button class="btn-tool active" data-tool="brush">
+                    <span class="material-symbols-rounded">brush</span>
+                    <label>Brush</label>
+                </button>
+                <button class="btn-tool" data-tool="eraser">
+                    <span class="material-symbols-rounded">ink_eraser</span>
+                    <label>Eraser</label>
+                </button>
+                <button class="btn-tool" data-tool="fill">
+                    <span class="material-symbols-rounded">format_paint</span>
+                    <label>Fill</label>
+                </button>
+                <button class="btn-tool" data-tool="line">
+                    <span class="material-symbols-rounded">horizontal_rule</span>
+                    <label>Line</label>
+                </button>
+                <button class="btn-tool" data-tool="rect">
+                    <span class="material-symbols-rounded">rectangle</span>
+                    <label>Rect</label>
+                </button>
+                <button class="btn-tool" data-tool="circle">
+                    <span class="material-symbols-rounded">circle</span>
+                    <label>Circle</label>
+                </button>
+                <button class="btn-tool" data-tool="text">
+                    <span class="material-symbols-rounded">title</span>
+                    <label>Text</label>
+                </button>
+                <button class="btn-tool" data-tool="gradient">
+                    <span class="material-symbols-rounded">gradient</span>
+                    <label>Grad</label>
+                </button>
+                <button class="btn-tool" id="resetBtn">
+                    <span class="material-symbols-rounded">refresh</span>
+                    <label>Clear</label>
+                </button>
+            </div>
+
+            <div class="section-title">Settings</div>
+            <div class="control-group space-y-4">
+                <div>
+                    <div class="flex justify-between text-[10px] text-gray-500 mb-2 uppercase font-bold">
+                        <span>Stroke Size</span>
+                        <span id="sizeValue">5px</span>
+                    </div>
+                    <input type="range" id="sizeRange" min="1" max="150" value="5">
+                </div>
+
+                <div id="textControls" class="hidden">
+                    <input type="text" id="textInput" placeholder="Enter text..." class="input-dark">
+                </div>
+
+                <div id="gradientControls" class="hidden">
+                    <div class="text-[10px] text-gray-500 mb-2 uppercase font-bold">Gradient End Color</div>
+                    <input type="color" id="colorInput2" value="#4c6ef5" class="w-full h-8 rounded bg-transparent border-0 cursor-pointer">
+                </div>
+            </div>
+
+            <div class="section-title">Color Matrix</div>
+            <div class="control-group">
+                <div class="flex items-center gap-4 mb-4">
+                    <div class="relative w-10 h-10">
+                        <input type="color" id="colorInput" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
+                        <div id="colorPreview" class="w-full h-full rounded-lg border border-white/10" style="background-color: #000000;"></div>
+                    </div>
+                    <div class="flex-1">
+                        <span id="hexLabel" class="text-xs font-mono uppercase text-gray-300">#000000</span>
+                    </div>
+                </div>
+                <div class="grid grid-cols-8 gap-1.5" id="colorHistory"></div>
+            </div>
+
+            <div class="mt-auto p-4 border-t border-[#2d2d30] flex gap-2 overflow-x-auto">
+                <button id="saveJpgBtn" class="btn-action whitespace-nowrap">Save JPG</button>
+                <button id="downloadBtn" class="btn-action primary whitespace-nowrap">Export PNG</button>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="workspace">
+            <div id="canvasContainer" class="canvas-shadow">
+                <canvas id="mainCanvas"></canvas>
+                <canvas id="tempCanvas" class="absolute top-0 left-0 pointer-events-none"></canvas>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('mainCanvas');
+        const tCanvas = document.getElementById('tempCanvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+        const tCtx = tCanvas.getContext('2d');
+        
+        const sizeRange = document.getElementById('sizeRange');
+        const sizeValue = document.getElementById('sizeValue');
+        const colorInput = document.getElementById('colorInput');
+        const colorInput2 = document.getElementById('colorInput2');
+        const colorPreview = document.getElementById('colorPreview');
+        const hexLabel = document.getElementById('hexLabel');
+        const historyContainer = document.getElementById('colorHistory');
+        const textInput = document.getElementById('textInput');
+
+        let isDrawing = false;
+        let startX, startY;
+        let lastX, lastY;
+        let currentTool = 'brush';
+        let primaryColor = '#000000';
+        let secondaryColor = '#4c6ef5';
+        let brushSize = 5;
+        let history = ['#000000', '#4c6ef5', '#fa5252', '#40c057', '#fab005', '#15aabf', '#7950f2', '#ffffff'];
+
+        function init() {
+            // High Resolution Canvas Internal Size
+            canvas.width = 1200;
+            canvas.height = 800;
+            tCanvas.width = 1200;
+            tCanvas.height = 800;
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            
+            updateHistory();
+            setupTools();
+        }
+
+        function setupTools() {
+            document.querySelectorAll('.btn-tool').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (btn.id === 'resetBtn') return;
+                    document.querySelectorAll('.btn-tool').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    currentTool = btn.dataset.tool;
+                    
+                    document.getElementById('textControls').classList.toggle('hidden', currentTool !== 'text');
+                    document.getElementById('gradientControls').classList.toggle('hidden', currentTool !== 'gradient');
+                });
+            });
+        }
+
+        function updateHistory() {
+            historyContainer.innerHTML = '';
+            history.forEach(clr => {
+                const div = document.createElement('div');
+                div.className = 'history-swatch';
+                div.style.backgroundColor = clr;
+                div.onclick = () => {
+                    primaryColor = clr;
+                    colorInput.value = clr;
+                    colorPreview.style.backgroundColor = clr;
+                    hexLabel.innerText = clr.toUpperCase();
+                };
+                historyContainer.appendChild(div);
+            });
+        }
+
+        function getPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            
+            // Critical: Calculate coordinates based on the display scaling of the canvas
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            
+            let clientX, clientY;
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+            
+            const x = (clientX - rect.left) * scaleX;
+            const y = (clientY - rect.top) * scaleY;
+            
+            return { x, y };
+        }
+
+        function floodFill(startX, startY, fillColor) {
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const data = imageData.data;
+            const stack = [[Math.round(startX), Math.round(startY)]];
+            
+            const targetPos = (Math.round(startY) * canvas.width + Math.round(startX)) * 4;
+            const targetColor = [data[targetPos], data[targetPos+1], data[targetPos+2]];
+            
+            const r = parseInt(fillColor.slice(1, 3), 16);
+            const g = parseInt(fillColor.slice(3, 5), 16);
+            const b = parseInt(fillColor.slice(5, 7), 16);
+            
+            if (targetColor[0] === r && targetColor[1] === g && targetColor[2] === b) return;
+
+            while (stack.length) {
+                const [x, y] = stack.pop();
+                if (x < 0 || x >= canvas.width || y < 0 || y >= canvas.height) continue;
+                
+                const pos = (y * canvas.width + x) * 4;
+
+                if (data[pos] === targetColor[0] &&
+                    data[pos+1] === targetColor[1] &&
+                    data[pos+2] === targetColor[2]) {
+                    
+                    data[pos] = r;
+                    data[pos+1] = g;
+                    data[pos+2] = b;
+
+                    stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+                }
+            }
+            ctx.putImageData(imageData, 0, 0);
+        }
+
+        function start(e) {
+            const pos = getPos(e);
+            startX = pos.x;
+            startY = pos.y;
+
+            if (currentTool === 'fill') {
+                floodFill(startX, startY, primaryColor);
+                return;
+            }
+
+            isDrawing = true;
+            if (currentTool === 'brush' || currentTool === 'eraser') {
+                ctx.beginPath();
+                ctx.moveTo(startX, startY);
+                ctx.strokeStyle = currentTool === 'eraser' ? '#ffffff' : primaryColor;
+                ctx.lineWidth = brushSize;
+            }
+        }
+
+        function move(e) {
+            if (!isDrawing) return;
+            const pos = getPos(e);
+            
+            tCtx.clearRect(0, 0, tCanvas.width, tCanvas.height);
+            tCtx.strokeStyle = primaryColor;
+            tCtx.fillStyle = primaryColor;
+            tCtx.lineWidth = brushSize;
+            tCtx.lineCap = 'round';
+
+            if (currentTool === 'brush' || currentTool === 'eraser') {
+                ctx.lineTo(pos.x, pos.y);
+                ctx.stroke();
+            } else if (currentTool === 'line') {
+                tCtx.beginPath();
+                tCtx.moveTo(startX, startY);
+                tCtx.lineTo(pos.x, pos.y);
+                tCtx.stroke();
+            } else if (currentTool === 'rect') {
+                tCtx.strokeRect(startX, startY, pos.x - startX, pos.y - startY);
+            } else if (currentTool === 'circle') {
+                const r = Math.hypot(pos.x - startX, pos.y - startY);
+                tCtx.beginPath();
+                tCtx.arc(startX, startY, r, 0, Math.PI * 2);
+                tCtx.stroke();
+            } else if (currentTool === 'text') {
+                tCtx.font = `${brushSize * 4}px Google Sans`;
+                tCtx.fillText(textInput.value || 'Text', pos.x, pos.y);
+            } else if (currentTool === 'gradient') {
+                const grad = tCtx.createLinearGradient(startX, startY, pos.x, pos.y);
+                grad.addColorStop(0, primaryColor);
+                grad.addColorStop(1, secondaryColor);
+                tCtx.fillStyle = grad;
+                tCtx.fillRect(startX, startY, pos.x - startX, pos.y - startY);
+            }
+        }
+
+        function stop(e) {
+            if (!isDrawing) return;
+            // Get final position if available, else use start position for one-tap clicks
+            const pos = (e.type.includes('touch')) ? getPos(e) : getPos(e);
+            
+            ctx.lineWidth = brushSize;
+            ctx.strokeStyle = (currentTool === 'eraser') ? '#ffffff' : primaryColor;
+            ctx.fillStyle = primaryColor;
+            ctx.lineCap = 'round';
+
+            if (currentTool === 'line') {
+                ctx.beginPath();
+                ctx.moveTo(startX, startY);
+                ctx.lineTo(pos.x, pos.y);
+                ctx.stroke();
+            } else if (currentTool === 'rect') {
+                ctx.strokeRect(startX, startY, pos.x - startX, pos.y - startY);
+            } else if (currentTool === 'circle') {
+                const r = Math.hypot(pos.x - startX, pos.y - startY);
+                ctx.beginPath();
+                ctx.arc(startX, startY, r, 0, Math.PI * 2);
+                ctx.stroke();
+            } else if (currentTool === 'text') {
+                ctx.font = `${brushSize * 4}px Google Sans`;
+                ctx.fillText(textInput.value || 'Text', pos.x, pos.y);
+            } else if (currentTool === 'gradient') {
+                const grad = ctx.createLinearGradient(startX, startY, pos.x, pos.y);
+                grad.addColorStop(0, primaryColor);
+                grad.addColorStop(1, secondaryColor);
+                ctx.fillStyle = grad;
+                ctx.fillRect(startX, startY, pos.x - startX, pos.y - startY);
+            }
+
+            tCtx.clearRect(0, 0, tCanvas.width, tCanvas.height);
+            isDrawing = false;
+            ctx.beginPath();
+        }
+
+        colorInput.oninput = (e) => {
+            primaryColor = e.target.value;
+            colorPreview.style.backgroundColor = primaryColor;
+            hexLabel.innerText = primaryColor.toUpperCase();
+        };
+
+        colorInput2.oninput = (e) => {
+            secondaryColor = e.target.value;
+        };
+
+        sizeRange.oninput = (e) => {
+            brushSize = parseInt(e.target.value);
+            sizeValue.innerText = `${brushSize}px`;
+        };
+
+        document.getElementById('resetBtn').onclick = () => {
+            if(confirm('Clear your masterpiece?')) {
+                ctx.fillStyle = 'white';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+        };
+
+        document.getElementById('saveJpgBtn').onclick = () => {
+            const a = document.createElement('a');
+            a.download = `sketch-${Date.now()}.jpg`;
+            a.href = canvas.toDataURL('image/jpeg', 0.85);
+            a.click();
+        };
+
+        document.getElementById('downloadBtn').onclick = () => {
+            const a = document.createElement('a');
+            a.download = `sketch-${Date.now()}.png`;
+            a.href = canvas.toDataURL('image/png');
+            a.click();
+        };
+
+        // Unified Event Listeners
+        canvas.addEventListener('mousedown', start);
+        window.addEventListener('mousemove', move);
+        window.addEventListener('mouseup', stop);
+
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            start(e);
+        }, { passive: false });
+
+        window.addEventListener('touchmove', (e) => {
+            if (isDrawing) {
+                e.preventDefault();
+                move(e);
+            }
+        }, { passive: false });
+
+        window.addEventListener('touchend', (e) => {
+            if (isDrawing) {
+                stop(e);
+            }
+        });
+
+        window.onload = init;
+    </script>
+</body>
+</html>
