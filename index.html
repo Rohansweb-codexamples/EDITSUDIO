@@ -39,10 +39,10 @@
             .sidebar {
                 border-right: none !important;
                 border-top: 1px solid var(--border);
-                max-height: 40vh;
+                max-height: 45vh;
             }
             .workspace {
-                height: 60vh;
+                height: 55vh;
             }
         }
 
@@ -127,17 +127,8 @@
             object-fit: contain;
         }
 
-        .top-bar {
-            position: absolute;
-            top: 16px;
-            right: 16px;
-            display: flex;
-            gap: 8px;
-            z-index: 100;
-        }
-
         .btn-action {
-            padding: 8px 16px;
+            padding: 10px 16px;
             background: #2a2a2e;
             border: 1px solid var(--border);
             border-radius: 10px;
@@ -145,6 +136,7 @@
             font-weight: 500;
             display: flex;
             align-items: center;
+            justify-content: center;
             gap: 8px;
             transition: all 0.2s;
             color: white;
@@ -172,7 +164,6 @@
 
         .control-group { padding: 0 20px 20px; }
 
-        /* Custom range slider styling */
         input[type=range] {
             -webkit-appearance: none;
             width: 100%;
@@ -198,7 +189,6 @@
 <body>
 
     <div class="app-grid">
-        <!-- Sidebar / Bottom Controls -->
         <aside class="sidebar">
             <div class="p-6 border-b border-[#2d2d30] flex items-center justify-between hidden lg:flex">
                 <div class="flex items-center gap-3">
@@ -281,13 +271,23 @@
                 <div class="grid grid-cols-8 gap-1.5" id="colorHistory"></div>
             </div>
 
-            <div class="mt-auto p-4 border-t border-[#2d2d30] flex gap-2 overflow-x-auto">
-                <button id="saveJpgBtn" class="btn-action whitespace-nowrap">Save JPG</button>
-                <button id="downloadBtn" class="btn-action primary whitespace-nowrap">Export PNG</button>
+            <div class="mt-auto p-4 border-t border-[#2d2d30] space-y-3">
+                <div class="flex gap-2 overflow-x-auto pb-1">
+                    <button id="saveSketchBtn" class="btn-action whitespace-nowrap flex-1">
+                        <span class="material-symbols-rounded text-base">save</span> .sketch
+                    </button>
+                    <button id="importBtn" class="btn-action whitespace-nowrap flex-1">
+                        <span class="material-symbols-rounded text-base">upload_file</span> Load
+                    </button>
+                </div>
+                <div class="flex gap-2">
+                    <button id="saveJpgBtn" class="btn-action flex-1">JPEG</button>
+                    <button id="downloadBtn" class="btn-action primary flex-1">PNG</button>
+                </div>
+                <input type="file" id="fileInput" accept=".sketch" class="hidden">
             </div>
         </aside>
 
-        <!-- Main Workspace -->
         <main class="workspace">
             <div id="canvasContainer" class="canvas-shadow">
                 <canvas id="mainCanvas"></canvas>
@@ -310,6 +310,7 @@
         const hexLabel = document.getElementById('hexLabel');
         const historyContainer = document.getElementById('colorHistory');
         const textInput = document.getElementById('textInput');
+        const fileInput = document.getElementById('fileInput');
 
         let isDrawing = false;
         let startX, startY;
@@ -321,7 +322,6 @@
         let history = ['#000000', '#4c6ef5', '#fa5252', '#40c057', '#fab005', '#15aabf', '#7950f2', '#ffffff'];
 
         function init() {
-            // High Resolution Canvas Internal Size
             canvas.width = 1200;
             canvas.height = 800;
             tCanvas.width = 1200;
@@ -368,8 +368,6 @@
 
         function getPos(e) {
             const rect = canvas.getBoundingClientRect();
-            
-            // Critical: Calculate coordinates based on the display scaling of the canvas
             const scaleX = canvas.width / rect.width;
             const scaleY = canvas.height / rect.height;
             
@@ -382,10 +380,10 @@
                 clientY = e.clientY;
             }
             
-            const x = (clientX - rect.left) * scaleX;
-            const y = (clientY - rect.top) * scaleY;
-            
-            return { x, y };
+            return {
+                x: (clientX - rect.left) * scaleX,
+                y: (clientY - rect.top) * scaleY
+            };
         }
 
         function floodFill(startX, startY, fillColor) {
@@ -405,17 +403,10 @@
             while (stack.length) {
                 const [x, y] = stack.pop();
                 if (x < 0 || x >= canvas.width || y < 0 || y >= canvas.height) continue;
-                
                 const pos = (y * canvas.width + x) * 4;
 
-                if (data[pos] === targetColor[0] &&
-                    data[pos+1] === targetColor[1] &&
-                    data[pos+2] === targetColor[2]) {
-                    
-                    data[pos] = r;
-                    data[pos+1] = g;
-                    data[pos+2] = b;
-
+                if (data[pos] === targetColor[0] && data[pos+1] === targetColor[1] && data[pos+2] === targetColor[2]) {
+                    data[pos] = r; data[pos+1] = g; data[pos+2] = b;
                     stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
                 }
             }
@@ -426,12 +417,7 @@
             const pos = getPos(e);
             startX = pos.x;
             startY = pos.y;
-
-            if (currentTool === 'fill') {
-                floodFill(startX, startY, primaryColor);
-                return;
-            }
-
+            if (currentTool === 'fill') { floodFill(startX, startY, primaryColor); return; }
             isDrawing = true;
             if (currentTool === 'brush' || currentTool === 'eraser') {
                 ctx.beginPath();
@@ -444,7 +430,6 @@
         function move(e) {
             if (!isDrawing) return;
             const pos = getPos(e);
-            
             tCtx.clearRect(0, 0, tCanvas.width, tCanvas.height);
             tCtx.strokeStyle = primaryColor;
             tCtx.fillStyle = primaryColor;
@@ -455,60 +440,44 @@
                 ctx.lineTo(pos.x, pos.y);
                 ctx.stroke();
             } else if (currentTool === 'line') {
-                tCtx.beginPath();
-                tCtx.moveTo(startX, startY);
-                tCtx.lineTo(pos.x, pos.y);
-                tCtx.stroke();
+                tCtx.beginPath(); tCtx.moveTo(startX, startY); tCtx.lineTo(pos.x, pos.y); tCtx.stroke();
             } else if (currentTool === 'rect') {
                 tCtx.strokeRect(startX, startY, pos.x - startX, pos.y - startY);
             } else if (currentTool === 'circle') {
                 const r = Math.hypot(pos.x - startX, pos.y - startY);
-                tCtx.beginPath();
-                tCtx.arc(startX, startY, r, 0, Math.PI * 2);
-                tCtx.stroke();
+                tCtx.beginPath(); tCtx.arc(startX, startY, r, 0, Math.PI * 2); tCtx.stroke();
             } else if (currentTool === 'text') {
                 tCtx.font = `${brushSize * 4}px Google Sans`;
                 tCtx.fillText(textInput.value || 'Text', pos.x, pos.y);
             } else if (currentTool === 'gradient') {
                 const grad = tCtx.createLinearGradient(startX, startY, pos.x, pos.y);
-                grad.addColorStop(0, primaryColor);
-                grad.addColorStop(1, secondaryColor);
-                tCtx.fillStyle = grad;
-                tCtx.fillRect(startX, startY, pos.x - startX, pos.y - startY);
+                grad.addColorStop(0, primaryColor); grad.addColorStop(1, secondaryColor);
+                tCtx.fillStyle = grad; tCtx.fillRect(startX, startY, pos.x - startX, pos.y - startY);
             }
         }
 
         function stop(e) {
             if (!isDrawing) return;
-            // Get final position if available, else use start position for one-tap clicks
-            const pos = (e.type.includes('touch')) ? getPos(e) : getPos(e);
-            
+            const pos = getPos(e);
             ctx.lineWidth = brushSize;
             ctx.strokeStyle = (currentTool === 'eraser') ? '#ffffff' : primaryColor;
             ctx.fillStyle = primaryColor;
             ctx.lineCap = 'round';
 
             if (currentTool === 'line') {
-                ctx.beginPath();
-                ctx.moveTo(startX, startY);
-                ctx.lineTo(pos.x, pos.y);
-                ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(startX, startY); ctx.lineTo(pos.x, pos.y); ctx.stroke();
             } else if (currentTool === 'rect') {
                 ctx.strokeRect(startX, startY, pos.x - startX, pos.y - startY);
             } else if (currentTool === 'circle') {
                 const r = Math.hypot(pos.x - startX, pos.y - startY);
-                ctx.beginPath();
-                ctx.arc(startX, startY, r, 0, Math.PI * 2);
-                ctx.stroke();
+                ctx.beginPath(); ctx.arc(startX, startY, r, 0, Math.PI * 2); ctx.stroke();
             } else if (currentTool === 'text') {
                 ctx.font = `${brushSize * 4}px Google Sans`;
                 ctx.fillText(textInput.value || 'Text', pos.x, pos.y);
             } else if (currentTool === 'gradient') {
                 const grad = ctx.createLinearGradient(startX, startY, pos.x, pos.y);
-                grad.addColorStop(0, primaryColor);
-                grad.addColorStop(1, secondaryColor);
-                ctx.fillStyle = grad;
-                ctx.fillRect(startX, startY, pos.x - startX, pos.y - startY);
+                grad.addColorStop(0, primaryColor); grad.addColorStop(1, secondaryColor);
+                ctx.fillStyle = grad; ctx.fillRect(startX, startY, pos.x - startX, pos.y - startY);
             }
 
             tCtx.clearRect(0, 0, tCanvas.width, tCanvas.height);
@@ -516,28 +485,40 @@
             ctx.beginPath();
         }
 
-        colorInput.oninput = (e) => {
-            primaryColor = e.target.value;
-            colorPreview.style.backgroundColor = primaryColor;
-            hexLabel.innerText = primaryColor.toUpperCase();
+        // Logic for .sketch file export (ensuring it stays as .sketch)
+        document.getElementById('saveSketchBtn').onclick = () => {
+            const data = canvas.toDataURL('image/png');
+            // Use 'text/plain' to prevent browser from forcing .bin or other generic formats
+            const blob = new Blob([data], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `project-${Date.now()}.sketch`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
         };
 
-        colorInput2.oninput = (e) => {
-            secondaryColor = e.target.value;
+        document.getElementById('importBtn').onclick = () => fileInput.click();
+        
+        fileInput.onchange = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    ctx.fillStyle = 'white';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(img, 0, 0);
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsText(file); // Reading the data URL stored inside the sketch file
         };
 
-        sizeRange.oninput = (e) => {
-            brushSize = parseInt(e.target.value);
-            sizeValue.innerText = `${brushSize}px`;
-        };
-
-        document.getElementById('resetBtn').onclick = () => {
-            if(confirm('Clear your masterpiece?')) {
-                ctx.fillStyle = 'white';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-            }
-        };
-
+        // Standard exports
         document.getElementById('saveJpgBtn').onclick = () => {
             const a = document.createElement('a');
             a.download = `sketch-${Date.now()}.jpg`;
@@ -552,28 +533,28 @@
             a.click();
         };
 
-        // Unified Event Listeners
+        colorInput.oninput = (e) => {
+            primaryColor = e.target.value;
+            colorPreview.style.backgroundColor = primaryColor;
+            hexLabel.innerText = primaryColor.toUpperCase();
+        };
+        colorInput2.oninput = (e) => secondaryColor = e.target.value;
+        sizeRange.oninput = (e) => {
+            brushSize = parseInt(e.target.value);
+            sizeValue.innerText = `${brushSize}px`;
+        };
+        document.getElementById('resetBtn').onclick = () => {
+            if(confirm('Clear your masterpiece?')) {
+                ctx.fillStyle = 'white'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+        };
+
         canvas.addEventListener('mousedown', start);
         window.addEventListener('mousemove', move);
         window.addEventListener('mouseup', stop);
-
-        canvas.addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            start(e);
-        }, { passive: false });
-
-        window.addEventListener('touchmove', (e) => {
-            if (isDrawing) {
-                e.preventDefault();
-                move(e);
-            }
-        }, { passive: false });
-
-        window.addEventListener('touchend', (e) => {
-            if (isDrawing) {
-                stop(e);
-            }
-        });
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); start(e); }, { passive: false });
+        window.addEventListener('touchmove', (e) => { if (isDrawing) { e.preventDefault(); move(e); } }, { passive: false });
+        window.addEventListener('touchend', (e) => { if (isDrawing) stop(e); });
 
         window.onload = init;
     </script>
